@@ -26,6 +26,16 @@ export interface ArticleAudioLabels {
   pause: string;
   progress: string;
   reading: string;
+  minutes?: string;
+  now?: string;
+  remaining?: string;
+  back?: string;
+  forward?: string;
+  speed?: string;
+  follow?: string;
+  ended?: string;
+  replay?: string;
+  chapters?: string;
 }
 
 export const articleAudioLabels: Record<string, ArticleAudioLabels> = {
@@ -36,6 +46,16 @@ export const articleAudioLabels: Record<string, ArticleAudioLabels> = {
     pause: "Pause",
     progress: "Position dans la lecture",
     reading: "lecture en cours…",
+    minutes: "min",
+    now: "En cours",
+    remaining: "reste",
+    back: "Reculer de 15 secondes",
+    forward: "Avancer de 15 secondes",
+    speed: "Vitesse de lecture",
+    follow: "Suivre le texte pendant l’écoute",
+    ended: "Écoute terminée.",
+    replay: "Réécouter",
+    chapters: "Chapitres",
   },
   en: {
     region: "Audio version of this article",
@@ -44,6 +64,16 @@ export const articleAudioLabels: Record<string, ArticleAudioLabels> = {
     pause: "Pause",
     progress: "Position in the reading",
     reading: "reading…",
+    minutes: "min",
+    now: "Now",
+    remaining: "left",
+    back: "Back 15 seconds",
+    forward: "Forward 15 seconds",
+    speed: "Playback speed",
+    follow: "Follow the text while listening",
+    ended: "Finished.",
+    replay: "Listen again",
+    chapters: "Chapters",
   },
 };
 
@@ -62,6 +92,10 @@ const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 export function formatReadingTime(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+export function formatReadingSpeed(rate: number, lang: string): string {
+  return `${rate.toLocaleString(lang)}×`;
 }
 
 export function nextReadingSpeed(rate: number): number {
