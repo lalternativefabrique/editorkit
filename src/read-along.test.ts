@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { CHARS_PER_SECOND, createReadAlong, fold, locate, sentenceAt, sentences, spokenOffset } from './read-along'
+import { CHARS_PER_SECOND, chapterOffsets, createReadAlong, fold, locate, sentenceAt, sentences, spokenOffset, spokenSeconds } from './read-along'
 
 const text = 'Titre\n\nPremière phrase. Deuxième ? Oui… 3.5 reste entier.'
 
@@ -71,4 +71,24 @@ test('highlights nothing and stops listening once detached', () => {
   assert.equal(listeners, 1)
   detach()
   assert.equal(listeners, 0)
+})
+
+test('chapterOffsets finds each chapter in the spoken text by its letters', () => {
+  const spoken = "Titre\n\nPourquoi c'est important.\n\nParce que ça compte.\n\nLe « résumé » ici."
+  const { offsets, length } = chapterOffsets(spoken, [
+    { label: 'Pourquoi', text: 'Parce que ça compte.' },
+    { label: 'Résumé', text: 'Le résumé ici.' },
+  ])
+  assert.equal(length, spoken.length)
+  assert.equal(spoken.slice(offsets[0]).startsWith('Parce'), true)
+  assert.equal(spoken.slice(offsets[1]).startsWith('Le'), true)
+})
+
+test('chapterOffsets lays chapters end to end before the spoken text is known', () => {
+  assert.deepEqual(chapterOffsets(null, [{ label: 'a', text: 'abcd' }, { label: 'b', text: 'ef' }]), { offsets: [0, 4], length: 6 })
+})
+
+test('spokenSeconds is the inverse of spokenOffset', () => {
+  assert.equal(spokenSeconds(150, 10, 300), 5)
+  assert.equal(spokenSeconds(CHARS_PER_SECOND * 3, null, 1000), 3)
 })

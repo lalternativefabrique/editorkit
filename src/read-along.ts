@@ -36,6 +36,43 @@ export function spokenOffset(position: number, duration: number | null, length: 
   return Math.min(Math.max(at, 0), length)
 }
 
+/** Where the voice is, in seconds, when it reaches `offset` in the spoken text. */
+export function spokenSeconds(offset: number, duration: number | null, length: number): number {
+  if (length <= 0) return 0
+  return duration && duration > 0 ? (offset / length) * duration : offset / CHARS_PER_SECOND
+}
+
+export type ChapterMark = { label: string; text: string }
+
+/**
+ * Each chapter's start in the spoken text, found by its opening letters.
+ * Without the spoken text yet, chapters are laid end to end by their own
+ * length, which is what the voice will read.
+ */
+export function chapterOffsets(spoken: string | null | undefined, chapters: ChapterMark[]): { offsets: number[]; length: number } {
+  if (!spoken) {
+    const offsets: number[] = []
+    let at = 0
+    for (const c of chapters) {
+      offsets.push(at)
+      at += c.text.length
+    }
+    return { offsets, length: at }
+  }
+  const page = fold(spoken)
+  const offsets: number[] = []
+  let from = 0
+  let last = 0
+  for (const c of chapters) {
+    const found = locate(page.chars, fold(c.text).chars.slice(0, 48), from)
+    const at = found ? page.source[found.start] : last
+    offsets.push(at)
+    if (found) from = found.end
+    last = at
+  }
+  return { offsets, length: spoken.length }
+}
+
 export function sentenceAt(spans: Span[], offset: number): number {
   let lo = 0
   let hi = spans.length - 1
