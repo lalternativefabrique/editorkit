@@ -22,7 +22,6 @@ describe("Article", () => {
 
   it("shows the running reading", () => {
     const html = renderToStaticMarkup(<Article html="<p>x</p>" audio={reading({ state: "playing", position: 65, duration: 120 })} />);
-    expect(html).toContain("1:05");
     expect(html).toContain("Pause");
     expect(html).toContain("Avancer de 15 secondes");
     expect(html).toContain("reste 0:55");
@@ -40,7 +39,7 @@ describe("Article", () => {
         ]}
       />,
     );
-    expect(html).toContain("En cours · Résumé");
+    expect(html).toContain(">Résumé</span>");
     expect(html).toContain('aria-current="true"');
     expect(html.match(/flex-grow/g)?.length).toBe(2);
   });

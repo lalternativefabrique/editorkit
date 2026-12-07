@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 
-import { formatReadingTime, labelsFor, nextReadingSpeed, type ArticleAudio, type ArticleAudioLabels, type ArticleTranslation } from "./article-core";
+import { formatReadingSpeed, formatReadingTime, labelsFor, nextReadingSpeed, type ArticleAudio, type ArticleAudioLabels, type ArticleTranslation } from "./article-core";
 import { createReadAlong } from "./read-along";
 
 export * from "./article-core";
@@ -65,37 +65,41 @@ export class LaltArticlePlayer extends LitElement {
     const labels = this.labels ?? labelsFor(this.lang || "fr");
     const playing = reading.state === "playing";
     const active = reading.state !== "idle";
+    const duration = reading.duration;
+    const fill = duration ? Math.min(1, reading.position / duration) : 0;
+    const detail = active ? (duration ? `${labels.remaining ?? ""} ${formatReadingTime(duration - reading.position)}`.trim() : labels.reading) : null;
     return html`
-      <section class="lalt-article-player" aria-label=${labels.region}>
-        <p class="lalt-article-player-title">${labels.listen}</p>
-        <div class="lalt-article-player-main">
-          <button type="button" class="lalt-article-play" aria-label=${playing ? labels.pause : labels.play} @click=${audio.toggle}>
-            ${reading.state === "loading" ? html`<span aria-hidden="true" class="lalt-article-spinner"></span>` : playing ? "❚❚" : "▶"}
-          </button>
-          <div class="lalt-article-track">
-            <input
-              type="range"
-              aria-label=${labels.progress}
-              min="0"
-              max=${Math.max(reading.duration ?? reading.buffered, 0.1)}
-              step="0.1"
-              .value=${String(reading.position)}
-              ?disabled=${!active}
-              @input=${(e: Event) => audio.seek(Number((e.target as HTMLInputElement).value))}
-            />
-            <div class="lalt-article-times">
-              <span>${formatReadingTime(reading.position)}</span>
-              <span>${reading.duration ? formatReadingTime(reading.duration) : active ? labels.reading : ""}</span>
-            </div>
-          </div>
+      <section class="lalt-article-player" aria-label=${labels.region} data-state=${reading.state}>
+        <button type="button" class="lalt-article-play" aria-label=${playing ? labels.pause : labels.play} @click=${audio.toggle}>
+          ${reading.state === "loading" ? html`<span aria-hidden="true" class="lalt-article-spinner"></span>` : playing ? "❚❚" : "▶"}
+        </button>
+        <div class="lalt-article-player-text">
+          <span class="lalt-article-player-title">${labels.listen}</span>
+          ${detail ? html`<span class="lalt-article-player-detail">${detail}</span>` : nothing}
         </div>
-        ${active
-          ? html`<div class="lalt-article-controls">
-              <button type="button" @click=${() => audio.skip(-15)}>−15 s</button>
-              <button type="button" @click=${() => audio.skip(15)}>+15 s</button>
-              <button type="button" @click=${() => audio.setRate(nextReadingSpeed(reading.rate))}>×${reading.rate}</button>
-            </div>`
-          : nothing}
+        <div class="lalt-article-player-actions">
+          ${active
+            ? html`<button type="button" class="lalt-article-round lalt-article-wide-only" aria-label=${labels.back ?? "−15"} @click=${() => audio.skip(-15)}>−15</button>
+                <button type="button" class="lalt-article-round lalt-article-wide-only" aria-label=${labels.forward ?? "+15"} @click=${() => audio.skip(15)}>+15</button>`
+            : nothing}
+          <button type="button" class="lalt-article-pill" aria-label=${labels.speed ?? ""} @click=${() => audio.setRate(nextReadingSpeed(reading.rate))}>
+            ${formatReadingSpeed(reading.rate, this.lang || "fr")}
+          </button>
+        </div>
+        <div class="lalt-article-segments">
+          <button
+            type="button"
+            style="flex-grow:1"
+            aria-label=${labels.progress}
+            @click=${(e: MouseEvent) => {
+              if (!duration) return;
+              const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              audio.seek(((e.clientX - box.left) / box.width) * duration);
+            }}
+          >
+            <span style=${`width:${fill * 100}%`}></span>
+          </button>
+        </div>
       </section>
     `;
   }
