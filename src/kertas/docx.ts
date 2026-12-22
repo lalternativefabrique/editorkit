@@ -1,4 +1,5 @@
 import type { Kertas } from "./engine";
+import { printedUnder } from "./picture";
 import type { Table } from "./types";
 import { zip, type ZipEntry } from "./zip";
 
@@ -292,6 +293,8 @@ class Writer {
       `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="${name}" descr="${escape(alt)}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
       '<w:jc w:val="center"/>',
     );
+    const under = printedUnder(str(node.attrs?.caption), str(node.attrs?.credit));
+    if (under) this.paragraph(this.textRun({ type: "text", text: under }, ""), '<w:jc w:val="center"/>');
   }
 
   contents(): string {

@@ -7,6 +7,7 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tipt
 import type { SlashItem } from "../index";
 
 import { type OpenBeside, pdfExtensions, pickPdfs } from "./pdf";
+import { pictureAttributes, pictureView } from "./picture";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -24,30 +25,41 @@ export type UploadImage = (file: File) => Promise<string>;
 /** Turns a stored address into one an image element can load, such as a blob URL fetched with the host's credentials. */
 export type ResolveImage = (src: string) => Promise<string>;
 
+export interface StoredImageOptions {
+  resolve: ResolveImage | null;
+  pictures: boolean;
+}
+
 /** An image whose address may need the host to load it. */
-const StoredImage = Image.extend<ImageOptions & { resolve: ResolveImage | null }>({
+const StoredImage = Image.extend<ImageOptions & StoredImageOptions>({
   addOptions() {
-    return { inline: false, allowBase64: false, HTMLAttributes: {}, resize: false, ...this.parent?.(), resolve: null } as ImageOptions & {
-      resolve: ResolveImage | null;
-    };
+    return { inline: false, allowBase64: false, HTMLAttributes: {}, resize: false, ...this.parent?.(), resolve: null, pictures: false } as ImageOptions & StoredImageOptions;
+  },
+
+  addAttributes() {
+    return { ...this.parent?.(), ...(this.options.pictures ? pictureAttributes : {}) };
   },
 
   addNodeView() {
-    const resolve = this.options.resolve;
-    return ({ node }): NodeView => {
+    const { resolve, pictures } = this.options;
+    const load = (img: HTMLImageElement, node: PMNode) => {
+      img.alt = (node.attrs.alt as string) ?? "";
+      const src = node.attrs.src as string;
+      if (img.dataset.of === src) return;
+      img.dataset.of = src;
+      if (!resolve || src.startsWith("data:") || /^https?:/.test(src)) {
+        img.src = src;
+        return;
+      }
+      void resolve(src).then((url) => {
+        if (img.dataset.of === src) img.src = url;
+      });
+    };
+    return ({ node, editor, getPos }): NodeView => {
+      if (pictures) return pictureView(editor, node, getPos, load);
       const img = document.createElement("img");
       let current = node;
-      const paint = () => {
-        img.alt = (current.attrs.alt as string) ?? "";
-        const src = current.attrs.src as string;
-        if (!resolve || src.startsWith("data:") || /^https?:/.test(src)) {
-          img.src = src;
-          return;
-        }
-        void resolve(src).then((url) => {
-          if (current.attrs.src === src) img.src = url;
-        });
-      };
+      const paint = () => load(img, current);
       paint();
       return {
         dom: img,
@@ -286,10 +298,16 @@ function imageFiles(list: FileList | null | undefined): File[] {
   return [...(list ?? [])].filter((file) => file.type.startsWith("image/"));
 }
 
-function insertImages(editor: Editor, files: File[], upload: UploadImage, at?: number) {
+export interface ImageFiling {
+  upload: UploadImage;
+  /** Whether the file's name stands for what the image shows. */
+  named: boolean;
+}
+
+function insertImages(editor: Editor, files: File[], { upload, named }: ImageFiling, at?: number) {
   for (const file of files) {
     void upload(file).then((src) => {
-      const content = { type: "image", attrs: { src, alt: file.name.replace(/\.[^.]+$/, "") } };
+      const content = { type: "image", attrs: { src, alt: named ? file.name.replace(/\.[^.]+$/, "") : "" } };
       if (at === undefined) editor.chain().focus().insertContent(content).run();
       else editor.chain().focus().insertContentAt(Math.min(at, editor.state.doc.content.size), content).run();
     });
@@ -297,16 +315,16 @@ function insertImages(editor: Editor, files: File[], upload: UploadImage, at?: n
 }
 
 /** Pasted or dropped images go through the host's upload, then into the document. */
-const ImageDrop = Extension.create<{ upload: UploadImage }>({
+const ImageDrop = Extension.create<ImageFiling>({
   name: "kertasImageDrop",
 
   addOptions() {
-    return { upload: asDataUrl };
+    return { upload: asDataUrl, named: true };
   },
 
   addProseMirrorPlugins() {
     const editor = this.editor;
-    const { upload } = this.options;
+    const filing = this.options;
     return [
       new Plugin({
         key: new PluginKey("kertasImageDrop"),
@@ -314,14 +332,14 @@ const ImageDrop = Extension.create<{ upload: UploadImage }>({
           handlePaste(_view, event) {
             const files = imageFiles(event.clipboardData?.files);
             if (!files.length) return false;
-            insertImages(editor, files, upload);
+            insertImages(editor, files, filing);
             return true;
           },
           handleDrop(view, event) {
             const files = imageFiles((event as DragEvent).dataTransfer?.files);
             if (!files.length) return false;
             const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
-            insertImages(editor, files, upload, at);
+            insertImages(editor, files, filing, at);
             return true;
           },
         },
@@ -432,6 +450,8 @@ const LinkPaste = Extension.create<{ preview?: PreviewLink }>({
 export interface WritingOptions {
   upload?: UploadImage;
   resolve?: ResolveImage;
+  /** Images carry a caption, a credit and rights, and take no words from their file's name. */
+  pictures?: boolean;
   preview?: PreviewLink;
   askNote?: (text: string) => string | null;
   askUrl?: (text: string) => string | null;
@@ -446,20 +466,20 @@ export function writingExtensions(options: WritingOptions = {}) {
     Footnote.configure({ ask: options.askNote ?? askNote }),
     Column,
     Columns,
-    StoredImage.configure({ allowBase64: true, resolve: options.resolve ?? null }),
-    ImageDrop.configure({ upload: options.upload ?? asDataUrl }),
+    StoredImage.configure({ allowBase64: true, resolve: options.resolve ?? null, pictures: options.pictures ?? false }),
+    ImageDrop.configure({ upload: options.upload ?? asDataUrl, named: !options.pictures }),
     LinkPreview,
     LinkPaste.configure({ preview: options.preview }),
     ...pdfExtensions({ upload: options.upload ?? asDataUrl, resolve: options.resolve, openBeside: options.openPdf }),
   ];
 }
 
-function pickImages(editor: Editor, upload: UploadImage) {
+function pickImages(editor: Editor, filing: ImageFiling) {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/*";
   input.multiple = true;
-  input.addEventListener("change", () => insertImages(editor, imageFiles(input.files), upload));
+  input.addEventListener("change", () => insertImages(editor, imageFiles(input.files), filing));
   input.click();
 }
 
@@ -476,7 +496,7 @@ export function writingSlashItems(options: WritingOptions = {}): SlashItem[] {
     },
   });
   return [
-    item("image", "Image", "depuis tes fichiers, ou colle-la directement", (editor) => pickImages(editor, upload)),
+    item("image", "Image", "depuis tes fichiers, ou colle-la directement", (editor) => pickImages(editor, { upload, named: !options.pictures })),
     item("pdf", "PDF", "à lire dans la note et à citer, depuis tes fichiers", (editor) => pickPdfs(editor, upload)),
     item("link-preview", "Aperçu de lien", "une carte avec le titre et l'image d'une page", (editor) => {
       const url = (options.askUrl ?? ((text: string) => window.prompt("Adresse de la page", text)))("https://")?.trim();
