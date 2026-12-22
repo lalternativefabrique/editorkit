@@ -65,10 +65,12 @@ export interface KertasWriterOptions {
   pages?: WriterPages | null;
   openPdf?: (target: PdfTarget) => void;
   slash?: SlashItem[];
+  /** Images carry a caption, a credit and rights. */
+  pictures?: boolean;
 }
 
 /** Every kertas writing extension, for an app that drives its own editor. */
-export function kertasWriterExtensions({ engine, files, author, pages = null, openPdf = () => undefined, slash = [] }: KertasWriterOptions) {
+export function kertasWriterExtensions({ engine, files, author, pages = null, openPdf = () => undefined, slash = [], pictures = false }: KertasWriterOptions) {
   const cited = pages ? pageRefItems(pages.all, pages.current, pages.create) : () => [];
   return [
     StarterKit.configure({
@@ -84,7 +86,7 @@ export function kertasWriterExtensions({ engine, files, author, pages = null, op
     ...mentionExtensions,
     ...reviewExtensions(author),
     Recognize.configure({ engine }),
-    ...writingExtensions({ upload: files.upload, resolve: files.resolve, openPdf }),
+    ...writingExtensions({ upload: files.upload, resolve: files.resolve, openPdf, pictures }),
     single("kertasEmoji", ":", emojiItems),
     PageRef.configure({ openPage: (id) => pages?.open(id) }),
     single("kertasAt", "@", (query) => [...dateItems(engine)(query), ...cited(query)], true),
@@ -98,7 +100,7 @@ export function kertasWriterExtensions({ engine, files, author, pages = null, op
           sectionSlashItems([
             ...defaultSlashItems(SLASH),
             ...formattingSlashItems(),
-            ...writingSlashItems({ upload: files.upload }),
+            ...writingSlashItems({ upload: files.upload, pictures }),
             ...kertasSlashItems(engine),
             ...slash,
           ]),

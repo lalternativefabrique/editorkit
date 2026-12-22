@@ -2174,3 +2174,48 @@ a[href^="kertas:event/"] {
 .kertas-pdf-elsewhere-list button:hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
+
+.kertas-picture {
+  margin: 1.25em 0;
+}
+
+.kertas-picture figcaption,
+.kertas-picture-fields {
+  margin-top: 0.5em;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.kertas-picture figcaption {
+  opacity: 0.7;
+}
+
+.kertas-picture-fields {
+  display: grid;
+  gap: 0.375em;
+}
+
+.kertas-picture-fields label {
+  display: grid;
+  grid-template-columns: 11em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75em;
+}
+
+.kertas-picture-fields span {
+  opacity: 0.7;
+}
+
+.kertas-picture-fields input {
+  min-width: 0;
+  padding: 0.25em 0.5em;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.ProseMirror[contenteditable="true"] .kertas-picture figcaption,
+.ProseMirror[contenteditable="false"] .kertas-picture-fields {
+  display: none;
+}

@@ -12,6 +12,7 @@ export { addComment, replyToComment, resolveComment, reviewExtensions, settleSug
 export type { CommentMessage, CommentThread, Suggestion, SuggestingStorage } from "./review";
 export { ReviewPanel } from "./ReviewPanel";
 export { Column, Columns, Footnote, LinkPreview, TableOfContents, writingExtensions, writingSlashItems } from "./writing";
+export type { PictureFields } from "./picture";
 export type { LinkCard, PreviewLink, ResolveImage, UploadImage, WritingOptions } from "./writing";
 export { DateRef, PersonRef, Recognize, dateItems, dayLabel, emojiItems, mentionExtensions, personItems } from "./mentions";
 export type { DateRefAttrs, Person, PersonRefAttrs, RecognizeOptions } from "./mentions";
